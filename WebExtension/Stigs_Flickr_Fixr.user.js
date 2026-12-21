@@ -1118,14 +1118,18 @@ function updateTagsDelayed() {
 const photoDates_style = '.has-date-info {position:relative} ' +
     '.date-info-trigger {z-index:9;padding:.1em;position:absolute;top:0;left:calc(100% + .2em);width:2.2em;height:2.2em;margin:0;} ' +
     '.date-info-trigger img {display:block;padding:0;width:2em;height:2em;margin:0;opacity:0.3;} ' +
+    ':root.dark-theme .date-info-trigger img {filter:invert(1);} ' + // TODO use different image in dark and light mode -> use light-dark(imgsrc, imgsrc) (chrome&firefox >=v150)?
+    '@media (prefers-color-scheme: dark) { :root.system-theme .date-info-trigger img {filter:invert(1);} } ' +
     '.date-info {z-index:10;padding:0 .1em 0 .6em;display:none;position:absolute;top:1.5em;right:0;width:400px;background-color:rgb(255,255,255);color:rgb(33,33,36);border:1px solid rgb(33,33,36);border-radius:.4em;} ' +
+    // TODO Make a "real" dark theme date-info popover...
     '.date-info-trigger:hover img {opacity:0.7;} ' +
     '.date-info-trigger:hover .date-info {display:block;} ' +
     '.date-info label {display:inline-block; min-width: 5em;} ' +
-    '.date-info label.labeltaken {color:#000} ' +
-    'div.view.sub-photo-date-view.has-date-info > .date-posted > span.date-posted-label {font-size:14px;color:rgb(137,137,137);margin:2px 5px 0 0} ' + // uploaded
-    'div.view.sub-photo-date-view.has-date-info > span.replaced-date {display:block;font-size:14px;color:rgb(137,137,137);margin:-9px 0 10px 0;font-style:italic} ' + // replaced
-    'div.view.sub-photo-date-view.has-date-info > .date-posted .date-taken-container > span.date-taken-label {font-size:17px;color:rgb(33,33,36)} '; // taken
+    '.date-info label.labeltaken {color:light-dark(#000,rgb(33,33,36))} ' +
+    '.date-info a {color: light-dark(var(--gray-900),rgb(33,33,36))} ' + // TODO ??? dark but also?... (#111827)
+    'div.view.sub-photo-date-view.has-date-info > .date-posted > span.date-posted-label {font-size:14px;color:light-dark(rgb(137,137,137),rgb(156,163,175));margin:2px 5px 0 0} ' + // uploaded
+    'div.view.sub-photo-date-view.has-date-info > span.replaced-date {display:block;font-size:14px;color:light-dark(rgb(137,137,137),rgb(156,163,175));margin:-9px 0 10px 0;font-style:italic} ' + // replaced
+    'div.view.sub-photo-date-view.has-date-info > .date-posted .date-taken-container > span.date-taken-label {font-size:17px;color:light-dark(rgb(33,33,36),rgb(255,255,255))} ' ; // taken
 function photoDates() {
     let elem = document.querySelector('div.view.sub-photo-date-view'); // added .date-posted
     if (elem && !elem.classList.contains('has-date-info')) {
@@ -1398,6 +1402,26 @@ function stereotest() {
     }
 }
 
+function detectFlickrTheme() {
+    const root = document.documentElement;
+    const modes = new Set(['light-theme', 'dark-theme', 'system-theme']);
+    const preferQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    let count = 0;
+
+    listThemingData();
+    preferQuery.addEventListener('change', listThemingData); // listens to system-changes (but NOT flickr setting changes)
+
+    function listThemingData() {
+        const mode = Array.from(root.classList).find(cl => modes.has(cl));
+        console.log(`(${count}) Detected Flickr mode: ${mode}`);
+        const isDarkModePreferred = preferQuery.matches;
+        console.log(`(${count}) Detected dark mode System preference: ${isDarkModePreferred}`);
+        const currentTheme = mode === 'system-theme' ? (isDarkModePreferred ? 'dark-theme' : 'light-theme') : mode;
+        console.log(`(${count}) Current Flickr theme: ${currentTheme}`);
+        count++;
+    }
+}
+
 function runEarly() {
     // ...
 }
@@ -1431,6 +1455,7 @@ function handlerInitFixr(options) { // Webextension init
 
     fixr.style.add(shared_style);
     onPageHandlers.push(stereotest);
+    onPageHandlers.push(detectFlickrTheme);
     if (options.topMenuItems) {
         fixr.style.add(topMenuItems_style);
         onPageHandlers.push(topMenuItems);
